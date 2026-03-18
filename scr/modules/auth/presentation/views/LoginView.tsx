@@ -1,27 +1,55 @@
+import { supabase } from "@/utils/supabase"
 import { router } from "expo-router"
 import { useState } from "react"
-import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native"
+import { Alert, AppState, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native"
+
+AppState.addEventListener("change", (state) => {
+  if(state === "active"){
+    supabase.auth.startAutoRefresh();
+  }
+  else {
+    supabase.auth.stopAutoRefresh();
+  }
+})
+
 
 export default function LoginView() {
 
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
 
     if(username.trim() === "" || password.trim() === ""){
       Alert.alert("Error","Debe llenar todos los campos")
       return
     }
+    
+     const {error } = await supabase.auth.signInWithPassword({
+        email: username,
+        password: password,
+      })
+      if(error){
+        Alert.alert("Error","Usuario o contraseña incorrectos")
+        return
+      }
+
+      //Leer el rol del usuario desde la base de datos
+      const { data: userData, error: userError } = await supabase
+        .from("profiles")//consultar el tutorial de supabase para manejar perfiles de usuario
+        .select("role")
+        .eq("email", username)
+        .single()
 
     // ADMIN
-    if(username === "admin" && password === "1234"){
+    //if(username === "admin" && password === "1234"){
+      if(userData?.role === "admin"){
       router.replace("/homeAdmin")
       return
     }
 
     // USUARIO NORMAL
-    if(username !== "admin"){
+    if(userData?.role === "client"){
       router.replace("/homeClient")
       return
     }
